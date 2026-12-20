@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoVision / Live Vision - Arduino Nano OLED arcade with live webcam</title>
+<meta name="description" content="Turn an Arduino Nano and a 1.3 inch OLED into a game console and live webcam screen. Flash it from your browser, then play on any PC. Full build guide included.">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="NanoVision / Live Vision">
+<meta property="og:description" content="Arduino Nano + OLED arcade with 5 games, animations and a live webcam feed. Flash and play from your browser.">
+<meta property="og:image" content="hero.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Pixelify+Sans:wght@500;700&family=Syne:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="favicon.svg" alt="" width="28" height="28">NANOVISION</a>
+    <nav aria-label="Main"><ul>
+      <li><a class="l" href="#overview">Overview</a></li>
+      <li><a class="l" href="#flash">Flash</a></li>
+      <li><a class="l" href="#guide">Guide</a></li>
+      <li><a class="l" href="#play">Play</a></li>
+      <li><a class="l" href="#versions">Versions</a></li>
+    </ul></nav>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <p class="label">NanoVision Documentation<br>Technical Manual / Rev 01</p>
+      <h1 class="title">Nano Vision /<br>Live Vision</h1>
+      <p class="tag">Interactive Hardware, Documented Clearly</p>
+      <div class="btns">
+        <a class="btn" href="#flash">Flash your Arduino</a>
+        <a class="btn ghost" href="#guide">Read the build guide</a>
+      </div>
+      <p class="by">Developed by Shaikat</p>
+    </div>
+    <div class="photo"><img src="hero.jpg" width="593" height="448" alt="An Arduino Nano wired to a 1.3 inch OLED showing the NANO ARCADE menu with Snake, Pong, Breakout, Flappy Bird and Dino Runner"></div>
+  </div>
+</section>
+
+<section class="s" id="overview"><div class="wrap">
+  <p class="label">01 / Overview</p>
+  <h2>A tiny console. A real screen.</h2>
+  <p>NanoVision turns a cheap Arduino Nano and a 1.3 inch OLED into a pocket arcade and a live camera display. The games live inside the Nano. Your PC only sends key presses and the webcam picture, so it works on any computer with Chrome or Edge. Nothing to install.</p>
+  <div class="cards">
+    <div class="card"><h3>5 games</h3><p>Snake, Pong vs CPU, Breakout, Flappy Bird and Dino Runner, all inside the Nano.</p></div>
+    <div class="card"><h3>5 animations</h3><p>Bouncing ball, wave, orbits, blinking eyes and a starfield.</p></div>
+    <div class="card"><h3>Live camera</h3><p>Your webcam turned into a 128 x 64 black and white picture, sent over USB.</p></div>
+    <div class="card"><h3>Plug and play</h3><p>Flash once from this page, then play on any PC from your browser.</p></div>
+  </div>
+</div></section>
+
+<section class="s" id="flash"><div class="wrap">
+  <p class="label">02 / Install</p>
+  <h2>Flash the Arduino</h2>
+  <p>Plug in your Arduino Nano, pick the version that matches your screen and wires, then press Install. This page writes the firmware straight to the board.</p>
+  <div class="flash">
+    <label for="fw">Firmware</label>
+    <select id="fw"><option>Loading versions...</option></select>
+    <label for="board">Board type</label>
+    <select id="board">
+      <option value="auto">Auto detect (recommended)</option>
+      <option value="old">Arduino Nano - old bootloader (most clones)</option>
+      <option value="new">Arduino Nano - new bootloader, or Arduino Uno</option>
+    </select>
+    <label style="display:flex;gap:10px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px"><input type="checkbox" id="manual"> I will press the RESET button on the Arduino myself (use this if Install cannot connect)</label>
+    <div class="btns"><button class="btn" id="go" type="button">Install on Arduino</button></div>
+    <div class="bar" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="prog"></i></div>
+    <div id="log" role="status" aria-live="polite">Ready. Use Chrome or Edge on a computer.</div>
+  </div>
+  <details><summary>Install did not work?</summary>
+    <p>Close the Arduino IDE Serial Monitor and any other program that uses the port. Try a different USB cable (some are charge only). On some Windows PCs you need the CH340 driver first. If you see "bootloader did not answer", your board may have a different bootloader: install the Arduino source code with the Arduino IDE instead (see the guide).</p></details>
+</div></section>
+
+<section class="s" id="guide"><div class="wrap">
+  <p class="label">03 / Build guide</p>
+  <h2>How to build it</h2>
+  <h3>Parts</h3>
+  <table><tr><th>Part</th><th>Notes</th></tr>
+    <tr><td>Arduino Nano (ATmega328P)</td><td>Clones with CH340 work</td></tr>
+    <tr><td>1.3 inch OLED 128x64, 4 pin I2C</td><td>Usually SH1106. Some are SSD1306</td></tr>
+    <tr><td>Mini USB cable that carries data</td><td>Not a charge only cable</td></tr>
+    <tr><td>4 jumper wires</td><td>Female to male, or a breadboard</td></tr></table>
+  <h3>Wiring</h3>
+  <table><tr><th>OLED pin</th><th>Nano pin</th><th>Faster camera option</th></tr>
+    <tr><td>GND</td><td>GND</td><td>GND</td></tr>
+    <tr><td>VCC</td><td>3V3</td><td>3V3</td></tr>
+    <tr><td>SDA</td><td>A2</td><td>A4</td></tr>
+    <tr><td>SCL</td><td>A3</td><td>A5</td></tr></table>
+  <p>Use the A4/A5 wiring with an "A4/A5" firmware for a camera about 3 times smoother.</p>
+  <ol class="steps">
+    <li><h3>Wire the screen</h3><p>Connect the four wires from the table. Double check VCC goes to 3V3, not 5V.</p></li>
+    <li><h3>Flash the firmware</h3><p>Use the Flash section above. Pick the SH1106 file first. If the screen is blank or shifted, flash the SSD1306 file.</p></li>
+    <li><h3>Or use the Arduino IDE</h3><p>Download the source code from Versions, open it, install the <code>U8g2</code> library, choose Tools &gt; Board &gt; Arduino Nano, and press Upload. If upload fails, set Processor to "ATmega328P (Old Bootloader)".</p></li>
+    <li><h3>Open the controller</h3><p>Go to the Play page, press Connect Arduino and choose the port. Close the Serial Monitor first.</p></li>
+    <li><h3>Play</h3><p>Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrows, <kbd>Space</kbd> to select or jump, <kbd>B</kbd> to go back.</p></li>
+    <li><h3>Show your webcam</h3><p>Choose Live Camera in the menu and allow the camera. Change the style with <kbd>M</kbd> and invert with <kbd>I</kbd>.</p></li>
+  </ol>
+  <h3>Troubleshooting</h3>
+  <details><summary>Access is denied on the port</summary><p>Another program is using it. Close the Serial Monitor, other browser tabs using the Arduino, and unplug and replug the board.</p></details>
+  <details><summary>Screen stays blank</summary><p>Flash the other screen type (SSD1306 instead of SH1106). Check the wires match the table and that you flashed the matching A2/A3 or A4/A5 file.</p></details>
+  <details><summary>Camera is slow</summary><p>Move SDA to A4 and SCL to A5 and flash an A4/A5 firmware. Software I2C gives about 5 to 8 frames per second.</p></details>
+  <details><summary>Another PC cannot see the Arduino</summary><p>Use Chrome or Edge on a computer and install the CH340 driver if the port does not appear.</p></details>
+</div></section>
+
+<section class="s" id="play"><div class="wrap">
+  <p class="label">04 / Use</p>
+  <h2>Play from any PC</h2>
+  <p>The controller runs in your browser. It sends your keys and your webcam picture to the Arduino over USB.</p>
+  <div class="btns"><a class="btn" href="play.html">Open the controller</a></div>
+</div></section>
+
+<section class="s" id="versions"><div class="wrap">
+  <p class="label">05 / Releases</p>
+  <h2>Versions</h2>
+  <div id="vlist" class="cards" style="grid-template-columns:1fr"><p>Loading versions...</p></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>NanoVision / Live Vision &bull; Technical Manual &bull; Developed by Shaikat</span>
+  <span><a href="admin.html">Admin</a> &nbsp; <span class="num">01</span></span>
+</div></footer>
+<script src="app.js"></script>
+</body>
+</html>

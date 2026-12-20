@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play - NanoVision Controller</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181b22; --line: #2a2f3a; --text: #e8eaf0; --muted: #98a0b3;
+    --accent: #4da3ff; --good: #3ecf8e; --bad: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  button, select { font: inherit; color: var(--text); background: #232834; border: 1px solid var(--line);
+                   border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #06121f; border-color: var(--accent); font-weight: 600; }
+  button.danger { background: var(--bad); color: #200; border-color: var(--bad); font-weight: 600; }
+  #status { color: var(--muted); }
+  #status.ok { color: var(--good); } #status.bad { color: var(--bad); }
+  #screenBox { margin-top: 12px; background: #000; border: 2px solid #333; border-radius: 8px;
+               aspect-ratio: 2 / 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #oled { width: 100%; height: 100%; image-rendering: pixelated; display: none; }
+  #help { padding: 16px; color: #cfd6e6; font-size: 14px; }
+  #help b { color: #fff; }
+  #vid { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
+  .pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 6px; justify-content: center; margin: 10px 0; }
+  .pad button { padding: 0; font-size: 20px; touch-action: none; user-select: none; }
+  .ab { display: flex; justify-content: center; gap: 14px; margin-bottom: 8px; }
+  .ab button { width: 110px; touch-action: none; user-select: none; }
+  label { color: var(--muted); }
+  ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+  kbd { background: #232834; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 13px; color: var(--text); }
+  #note { margin-top: 10px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/" style="color:#6bd04a">&larr; Back to NanoVision</a></p>
+  <h1>Nano Arcade Controller</h1>
+  <p class="sub">Plug the Arduino into any PC, open this file in Chrome or Edge, press Connect. Nothing to install.</p>
+
+  <div class="card" id="unsupported" style="display:none; border-color: var(--bad); margin-bottom:16px;">
+    This browser cannot talk to the Arduino. Please open this file in <b>Google Chrome</b> or <b>Microsoft Edge</b> on a computer.
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="row">
+        <button id="connect" class="primary">Connect Arduino</button>
+        <span id="status">Not connected</span>
+      </div>
+
+      <div id="screenBox">
+        <canvas id="oled" width="128" height="64"></canvas>
+        <div id="help">
+          <b>How to play</b><br>
+          1. Click <b>Connect Arduino</b> and choose the Arduino port.<br>
+          2. Use the keyboard or the buttons on the right to pick a game.<br>
+          3. Choose <b>Live Camera</b> in the menu to show your webcam on the OLED.
+        </div>
+      </div>
+      <div id="note"></div>
+    </section>
+
+    <section class="card">
+      <div class="pad" id="pad">
+        <span></span><button data-k="U" aria-label="Up">&#9650;</button><span></span>
+        <button data-k="L" aria-label="Left">&#9664;</button><button data-k="O" aria-label="OK">OK</button><button data-k="R" aria-label="Right">&#9654;</button>
+        <span></span><button data-k="D" aria-label="Down">&#9660;</button><span></span>
+      </div>
+      <div class="ab">
+        <button data-k="O" id="btnA">A &middot; OK / Jump</button>
+        <button data-k="B" id="btnB">B &middot; Menu</button>
+      </div>
+      <ul>
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys: move</li>
+        <li><kbd>Space</kbd> <kbd>Enter</kbd> <kbd>E</kbd>: OK, jump, flap, restart</li>
+        <li><kbd>B</kbd> or <kbd>Backspace</kbd>: back to menu</li>
+        <li>In Animations: left / right change the scene</li>
+      </ul>
+
+      <hr style="border:0;border-top:1px solid var(--line); margin:14px 0;">
+      <div class="row">
+        <label for="mode">Camera style</label>
+        <select id="mode">
+          <option value="0">Dither (photo)</option>
+          <option value="1">Threshold (high contrast)</option>
+          <option value="2">Edges (outline)</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <label><input type="checkbox" id="mirror" checked> Mirror</label>
+        <label><input type="checkbox" id="invert"> Invert</label>
+        <span class="sub" style="margin:0;">(<kbd>M</kbd> / <kbd>I</kbd> keys)</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<video id="vid" muted playsinline></video>
+
+<script>
+"use strict";
+const BAUD = 250000;           // must match BAUD_RATE in the sketch
+const W = 128, H = 64;
+
+const $ = id => document.getElementById(id);
+const connectBtn = $("connect"), statusEl = $("status"), noteEl = $("note");
+const oled = $("oled"), oledCtx = oled.getContext("2d"), helpEl = $("help"), video = $("vid");
+const modeSel = $("mode"), mirrorCb = $("mirror"), invertCb = $("invert");
+
+let port = null, writer = null, reader = null, readDone = null;
+let connected = false, sending = false, camOK = false, stream = null;
+let lastR = 0;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function setStatus(text, cls) { statusEl.textContent = text; statusEl.className = cls || ""; }
+
+if (!("serial" in navigator)) {
+  $("unsupported").style.display = "block";
+  connectBtn.disabled = true;
+}
+
+// ------------------------------------------------------------------ sending keys
+function send(ch) {
+  if (!connected || !writer) return;
+  writer.write(new Uint8Array([ch.charCodeAt(0)])).catch(() => {});
+}
+
+const KEYMAP = {
+  w: "U", arrowup: "U", s: "D", arrowdown: "D", a: "L", arrowleft: "L", d: "R", arrowright: "R",
+  " ": "O", enter: "O", e: "O", b: "B", backspace: "B"
+};
+
+window.addEventListener("keydown", ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (ev.target && ev.target.tagName === "SELECT") return;
+  const k = ev.key.toLowerCase();
+  if (KEYMAP[k]) { ev.preventDefault(); send(KEYMAP[k]); return; }
+  if (k === "m") { modeSel.value = String((+modeSel.value + 1) % 3); }
+  if (k === "i") { invertCb.checked = !invertCb.checked; }
+});
+
+// on-screen buttons (hold to repeat)
+document.querySelectorAll("button[data-k]").forEach(btn => {
+  let timer = null;
+  const k = btn.dataset.k;
+  const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+  btn.addEventListener("pointerdown", ev => {
+    ev.preventDefault();
+    send(k);
+    stop();
+    if (k !== "B") timer = setInterval(() => send(k), 110);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach(t => btn.addEventListener(t, stop));
+});
+
+// ------------------------------------------------------------------ camera -> OLED bytes
+const work = document.createElement("canvas");
+work.width = W; work.height = H;
+const wctx = work.getContext("2d", { willReadFrequently: true });
+
+function bayer(n) {
+  if (n === 1) return [[0]];
+  const m = bayer(n / 2), h = n / 2, out = [];
+  for (let y = 0; y < n; y++) {
+    out.push([]);
+    for (let x = 0; x < n; x++) {
+      const base = 4 * m[y % h][x % h];
+      const add = (y < h) ? (x < h ? 0 : 2) : (x < h ? 3 : 1);
+      out[y].push(base + add);
+    }
+  }
+  return out;
+}
+const B8 = bayer(8).map(row => row.map(v => (v + 0.5) / 64 * 255));
+
+function blur3(src) {
+  const out = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let sum = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy; if (yy < 0 || yy >= H) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx; if (xx < 0 || xx >= W) continue;
+          sum += src[yy * W + xx]; n++;
+        }
+      }
+      out[y * W + x] = sum / n;
+    }
+  }
+  return out;
+}
+
+// returns Uint8Array(1025): 'F' + 1024 bytes in the OLED page format (8 pages x 128 columns, LSB = top)
+function grabFrame() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  let sw, sh, sx, sy;
+  if (vw / vh > 2) { sh = vh; sw = vh * 2; sx = (vw - sw) / 2; sy = 0; }
+  else { sw = vw; sh = vw / 2; sx = 0; sy = (vh - sh) / 2; }
+
+  wctx.save();
+  if (mirrorCb.checked) { wctx.translate(W, 0); wctx.scale(-1, 1); }
+  wctx.drawImage(video, sx, sy, sw, sh, 0, 0, W, H);
+  wctx.restore();
+  const px = wctx.getImageData(0, 0, W, H).data;
+
+  // grayscale + auto contrast (2% .. 98%)
+  const gray = new Uint8Array(W * H), hist = new Uint32Array(256);
+  for (let i = 0; i < W * H; i++) {
+    const g = (0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]) | 0;
+    gray[i] = g; hist[g]++;
+  }
+  let acc = 0, lo = 0, hi = 255;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= W * H * 0.02) { lo = v; break; } }
+  acc = 0;
+  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= W * H * 0.98) { hi = v; break; } }
+  if (hi - lo < 30) hi = Math.min(255, lo + 30);
+  const s = new Uint8Array(W * H);
+  for (let i = 0; i < W * H; i++) s[i] = Math.max(0, Math.min(255, ((gray[i] - lo) * 255) / (hi - lo)));
+
+  const bits = new Uint8Array(W * H);
+  const mode = +modeSel.value;
+  if (mode === 0) {                                  // ordered dither
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++)
+      bits[y * W + x] = s[y * W + x] > B8[y % 8][x % 8] ? 1 : 0;
+  } else if (mode === 1) {                           // threshold at the average brightness
+    let sum = 0; for (let i = 0; i < W * H; i++) sum += s[i];
+    const t = sum / (W * H);
+    for (let i = 0; i < W * H; i++) bits[i] = s[i] > t ? 1 : 0;
+  } else {                                           // edges (Sobel)
+    const b = blur3(s);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      const i = y * W + x;
+      const gx = -b[i - W - 1] + b[i - W + 1] - 2 * b[i - 1] + 2 * b[i + 1] - b[i + W - 1] + b[i + W + 1];
+      const gy = -b[i - W - 1] - 2 * b[i - W] - b[i - W + 1] + b[i + W - 1] + 2 * b[i + W] + b[i + W + 1];
+      bits[i] = (Math.abs(gx) + Math.abs(gy)) > 110 ? 1 : 0;
+    }
+  }
+  if (invertCb.checked) for (let i = 0; i < W * H; i++) bits[i] ^= 1;
+
+  // preview exactly what the OLED will show
+  const img = oledCtx.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) {
+    const v = bits[i] ? 255 : 0;
+    img.data[i * 4] = v; img.data[i * 4 + 1] = v; img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+  }
+  oledCtx.putImageData(img, 0, 0);
+
+  // pack for the Nano
+  const out = new Uint8Array(1025);
+  out[0] = 0x46;                                     // 'F'
+  for (let p = 0; p < 8; p++) {
+    for (let x = 0; x < W; x++) {
+      let b = 0;
+      for (let i = 0; i < 8; i++) if (bits[(p * 8 + i) * W + x]) b |= (1 << i);
+      out[1 + p * 128 + x] = b;
+    }
+  }
+  return out;
+}
+
+async function pushFrame() {
+  if (sending || !connected || !camOK || !video.videoWidth) return;
+  sending = true;
+  try {
+    await writer.write(grabFrame());
+  } catch (e) {
+    /* port closed or unplugged: the disconnect handler cleans up */
+  } finally {
+    sending = false;
+  }
+}
+
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+    video.srcObject = stream;
+    await video.play();
+    camOK = true;
+    noteEl.textContent = "";
+  } catch (e) {
+    camOK = false;
+    noteEl.textContent = "Camera not available (" + e.name + "). Games and animations still work. Allow camera access to use Live Camera.";
+  }
+}
+
+function stopCamera() {
+  camOK = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  video.srcObject = null;
+}
+
+// ------------------------------------------------------------------ reading from the Nano
+async function readLoop() {
+  try {
+    while (port && port.readable) {
+      reader = port.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value && value.includes(0x52)) {       // 'R' = the Nano is ready for a camera frame
+            lastR = performance.now();
+            pushFrame();
+          }
+        }
+      } finally {
+        reader.releaseLock();
+        reader = null;
+      }
+      if (!connected) break;
+    }
+  } catch (e) { /* unplugged */ }
+}
+
+// show the OLED preview only while the Nano is asking for camera frames
+setInterval(() => {
+  const active = connected && (performance.now() - lastR < 2000);
+  oled.style.display = active ? "block" : "none";
+  helpEl.style.display = active ? "none" : "block";
+}, 250);
+
+// ------------------------------------------------------------------ connect / disconnect
+async function connect() {
+  try {
+    port = await navigator.serial.requestPort();      // the browser shows a port picker
+    await port.open({ baudRate: BAUD });
+  } catch (e) {
+    port = null;
+    setStatus(e.name === "NotFoundError" ? "No port chosen" : "Could not open the port: " + e.message, "bad");
+    return;
+  }
+  writer = port.writable.getWriter();
+  setStatus("Connected. Waking up the Nano ...", "ok");
+  connectBtn.textContent = "Disconnect";
+  connectBtn.className = "danger";
+  readDone = readLoop();
+  await sleep(2000);                                  // the Nano restarts when the port opens
+  if (!port) return;
+  connected = true;
+  setStatus("Connected and ready", "ok");
+  startCamera();
+}
+
+async function disconnect() {
+  connected = false;
+  try { if (reader) await reader.cancel(); } catch (e) {}
+  try { if (readDone) await readDone; } catch (e) {}
+  try { if (writer) { writer.releaseLock(); } } catch (e) {}
+  try { if (port) await port.close(); } catch (e) {}
+  port = null; writer = null; reader = null; readDone = null;
+  stopCamera();
+  lastR = 0;
+  connectBtn.textContent = "Connect Arduino";
+  connectBtn.className = "primary";
+  setStatus("Not connected");
+}
+
+connectBtn.addEventListener("click", () => { port ? disconnect() : connect(); });
+
+if ("serial" in navigator) {
+  navigator.serial.addEventListener("disconnect", ev => {
+    if (ev.target === port) { disconnect(); setStatus("Arduino was unplugged", "bad"); }
+  });
+}
+</script>
+</body>
+</html>

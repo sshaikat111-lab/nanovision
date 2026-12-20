@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin - NanoVision</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Pixelify+Sans:wght@500;700&family=Syne:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap" style="padding:48px 0 80px">
+  <p class="label">NanoVision / Admin</p>
+  <h1 class="title" style="font-size:clamp(40px,7vw,80px)">Admin panel</h1>
+
+  <section id="login" class="flash" style="max-width:460px">
+    <form id="lf">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required>
+      <div class="btns"><button class="btn" type="submit">Sign in</button></div>
+      <p id="lmsg" class="err" role="alert"></p>
+    </form>
+  </section>
+
+  <div id="panel" hidden>
+    <p>A static Netlify site cannot save changes by itself. Add a version here, download the update package, copy its files into your site folder, then drag the whole folder onto Netlify again.</p>
+
+    <h2>Add a version</h2>
+    <form id="vf" class="flash">
+      <label for="v">Version number</label><input id="v" type="text" placeholder="1.1.0" required pattern="[0-9A-Za-z._-]+">
+      <label for="n">Name</label><input id="n" type="text" placeholder="New games pack" required>
+      <label for="d">Date</label><input id="d" type="date" required>
+      <label for="t">What is new</label><textarea id="t" rows="3"></textarea>
+      <label for="f">Firmware files (.hex) and source (.ino)</label>
+      <input id="f" type="file" accept=".hex,.ino" multiple required>
+      <div id="labels"></div>
+      <div class="btns"><button class="btn" type="submit">Build update package</button></div>
+      <p id="vmsg" role="status"></p>
+    </form>
+
+    <h2>Published versions</h2>
+    <div id="list"></div>
+    <div class="btns"><button class="btn ghost" id="dl" type="button">Download versions.json only</button></div>
+  </div>
+</main>
+<script>
+"use strict";
+// Default password: nanovision  -> change it: put the SHA-256 of your new password below.
+const PASS_HASH = "d66deb461f840f284ab1822b6e3c8981679549a16ca446cee42f813b903daaa6";
+const $ = s => document.querySelector(s);
+let data = { versions: [] };
+
+async function sha(t) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+
+$("#lf").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (await sha($("#pw").value) !== PASS_HASH) { $("#lmsg").textContent = "Wrong password."; return; }
+  $("#login").hidden = true; $("#panel").hidden = false;
+  $("#d").value = new Date().toISOString().slice(0, 10);
+  try { data = await (await fetch("versions.json", { cache: "no-store" })).json(); } catch (x) {}
+  render();
+});
+
+function render() {
+  const box = $("#list"); box.textContent = "";
+  data.versions.forEach((v, i) => {
+    const c = document.createElement("div"); c.className = "card ver"; c.style.marginBottom = "10px";
+    const t = document.createElement("div");
+    const h = document.createElement("h3"); h.textContent = "v" + v.version + " - " + v.name;
+    const p = document.createElement("p"); p.textContent = v.date + " - " + (v.files || []).length + " files";
+    t.append(h, p);
+    const b = document.createElement("button"); b.className = "btn ghost"; b.type = "button"; b.textContent = "Remove v" + v.version;
+    b.addEventListener("click", () => { if (confirm("Remove v" + v.version + " from the list? Files stay in your folder until you delete them.")) { data.versions.splice(i, 1); render(); } });
+    c.append(t, b); box.append(c);
+  });
+  if (!data.versions.length) box.textContent = "No versions yet.";
+}
+
+$("#f").addEventListener("change", () => {
+  const box = $("#labels"); box.textContent = "";
+  [...$("#f").files].forEach((f, i) => {
+    const l = document.createElement("label"); l.textContent = "Label for " + f.name; l.htmlFor = "lab" + i;
+    const inp = document.createElement("input"); inp.type = "text"; inp.id = "lab" + i; inp.required = true;
+    inp.value = f.name.endsWith(".ino") ? "Arduino source code (.ino)" : f.name.replace(/\.hex$/, "").replace(/[-_]/g, " ");
+    box.append(l, inp);
+  });
+});
+
+function crc32(u) { let c = -1; for (let i = 0; i < u.length; i++) { c ^= u[i]; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); } return (c ^ -1) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of files) {
+    const n = enc.encode(f.name), c = crc32(f.data), L = f.data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(12, 0x21, true);
+    h.setUint32(14, c, true); h.setUint32(18, L, true); h.setUint32(22, L, true); h.setUint16(26, n.length, true);
+    parts.push(new Uint8Array(h.buffer), n, f.data);
+    const d = new DataView(new ArrayBuffer(46));
+    d.setUint32(0, 0x02014b50, true); d.setUint16(4, 20, true); d.setUint16(6, 20, true); d.setUint16(8, 0x0800, true); d.setUint16(14, 0x21, true);
+    d.setUint32(16, c, true); d.setUint32(20, L, true); d.setUint32(24, L, true); d.setUint16(28, n.length, true); d.setUint32(42, off, true);
+    cd.push(new Uint8Array(d.buffer), n);
+    off += 30 + n.length + L;
+  }
+  const cl = cd.reduce((s, a) => s + a.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cl, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], { type: "application/zip" });
+}
+function save(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const jsonBlob = () => new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+
+$("#dl").addEventListener("click", () => save(jsonBlob(), "versions.json"));
+
+$("#vf").addEventListener("submit", async e => {
+  e.preventDefault();
+  const ver = $("#v").value.trim();
+  if (data.versions.some(x => x.version === ver)) { $("#vmsg").textContent = "Version " + ver + " already exists. Use a new number."; $("#vmsg").className = "err"; return; }
+  const files = [], entry = { version: ver, name: $("#n").value.trim(), date: $("#d").value, notes: $("#t").value.trim(), files: [] };
+  for (const [i, f] of [...$("#f").files].entries()) {
+    const path = "firmware/" + ver + "/" + f.name.replace(/[^A-Za-z0-9._-]/g, "_");
+    files.push({ name: path, data: new Uint8Array(await f.arrayBuffer()) });
+    entry.files.push({ label: $("#lab" + i).value.trim(), path });
+  }
+  data.versions.unshift(entry);
+  files.unshift({ name: "versions.json", data: new TextEncoder().encode(JSON.stringify(data, null, 2)) });
+  save(makeZip(files), "nanovision-update-" + ver + ".zip");
+  $("#vmsg").className = "ok"; $("#vmsg").textContent = "Downloaded. Unzip it into your site folder (replace versions.json), then drag the folder onto Netlify.";
+  render();
+});
+</script>
+</body>
+</html>
